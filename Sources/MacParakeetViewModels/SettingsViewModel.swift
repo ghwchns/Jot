@@ -430,6 +430,11 @@ public final class SettingsViewModel {
                 .settingChanged(setting: .instantDictation, value: Self.settingValue(instantDictationEnabled)))
         }
     }
+    public var useOpenAIForDictation: Bool {
+        didSet {
+            defaults.set(useOpenAIForDictation, forKey: UserDefaultsAppRuntimePreferences.useOpenAIForDictationKey)
+        }
+    }
     public var showLiveDictationPreview: Bool {
         didSet {
             defaults.set(
@@ -1137,6 +1142,7 @@ public final class SettingsViewModel {
             defaults.object(
                 forKey: UserDefaultsAppRuntimePreferences.instantDictationEnabledKey
             ) as? Bool ?? false
+        useOpenAIForDictation = defaults.bool(forKey: UserDefaultsAppRuntimePreferences.useOpenAIForDictationKey)
         showLiveDictationPreview =
             defaults.object(
                 forKey: UserDefaultsAppRuntimePreferences.showLiveDictationPreviewKey

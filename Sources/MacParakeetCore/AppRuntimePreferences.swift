@@ -36,6 +36,7 @@ public protocol AppRuntimePreferencesProtocol: Sendable {
     var preserveDiscardedDictations: Bool { get }
     var instantDictationEnabled: Bool { get }
     var customVocabularyRecognitionBoostingEnabled: Bool { get }
+    var useOpenAIForDictation: Bool { get }
     var showLiveDictationPreview: Bool { get }
     var dictationPreviewTextSize: DictationPreviewTextSize { get }
     var dictationUndoCountdown: DictationUndoCountdown { get }
@@ -573,6 +574,7 @@ public final class UserDefaultsAppRuntimePreferences: AppRuntimePreferencesProto
     public static let preserveDiscardedDictationsKey = "preserveDiscardedDictations"
     public static let instantDictationEnabledKey = "instantDictationEnabled"
     public static let customVocabularyRecognitionBoostingEnabledKey = "customVocabularyRecognitionBoostingEnabled"
+    public static let useOpenAIForDictationKey = "useOpenAIForDictation"
     public static let showLiveDictationPreviewKey = "showLiveDictationPreview"
     public static let dictationPreviewTextSizeKey = "dictationPreviewTextSize"
     public static let dictationUndoCountdownKey = "dictationUndoCountdown"
@@ -888,6 +890,11 @@ public final class UserDefaultsAppRuntimePreferences: AppRuntimePreferencesProto
 
     public var customVocabularyRecognitionBoostingEnabled: Bool {
         defaults.object(forKey: Self.customVocabularyRecognitionBoostingEnabledKey) as? Bool ?? false
+    }
+
+    /// Off by default: turning it on sends dictation audio to OpenAI.
+    public var useOpenAIForDictation: Bool {
+        defaults.bool(forKey: Self.useOpenAIForDictationKey)
     }
 
     public var showLiveDictationPreview: Bool {

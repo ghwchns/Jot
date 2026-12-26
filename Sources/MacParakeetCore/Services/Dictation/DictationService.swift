@@ -120,6 +120,9 @@ public actor DictationService: DictationServiceProtocol {
     private let shouldUseAIFormatter: @Sendable () -> Bool
     private let isAIFormatterEnabled: @Sendable () -> Bool
     private let aiFormatterPromptResolver: any AIFormatterPromptResolving
+    /// Opt-in cloud second opinion. `nil` keeps dictation fully on-device.
+    private let cloudMerger: CloudDictationMerger?
+    private let shouldUseCloudMerge: @Sendable () -> Bool
     private let shouldAttemptLiveDictationTranscription: @Sendable () -> Bool
     private let shouldShowDictationPreview: @Sendable () -> Bool
     private let dictationPreviewSpeechEngine: @Sendable () -> SpeechEngineCapabilitySelection?
@@ -231,6 +234,8 @@ public actor DictationService: DictationServiceProtocol {
         isAIFormatterEnabled: (@Sendable () -> Bool)? = nil,
         aiFormatterPromptTemplate: (@Sendable () -> String)? = nil,
         aiFormatterPromptResolver: (any AIFormatterPromptResolving)? = nil,
+        cloudMerger: CloudDictationMerger? = nil,
+        shouldUseCloudMerge: (@Sendable () -> Bool)? = nil,
         shouldAttemptLiveDictationTranscription: (@Sendable () -> Bool)? = nil,
         shouldShowDictationPreview: (@Sendable () -> Bool)? = nil,
         dictationPreviewSpeechEngine: (@Sendable () -> SpeechEngineCapabilitySelection?)? = nil,
@@ -274,6 +279,8 @@ public actor DictationService: DictationServiceProtocol {
         self.aiFormatterPromptResolver =
             aiFormatterPromptResolver
             ?? AIFormatterGlobalPromptResolver(promptTemplate: promptTemplate)
+        self.cloudMerger = cloudMerger
+        self.shouldUseCloudMerge = shouldUseCloudMerge ?? { false }
         self.shouldAttemptLiveDictationTranscription = shouldAttemptLiveDictationTranscription ?? { false }
         self.shouldShowDictationPreview = shouldShowDictationPreview ?? { true }
         self.dictationPreviewSpeechEngine = dictationPreviewSpeechEngine ?? { nil }
@@ -1855,6 +1862,11 @@ public actor DictationService: DictationServiceProtocol {
         AudioCaptureDiagnostics.append(
             "dictation_transcribe_begin file_bytes=\(Self.fileSizeBytes(at: audioURL).map(String.init) ?? "unknown")"
         )
+        // Discarded speech (`status != .completed`) is never sent to the cloud.
+        let cloudTranscription =
+            status == .completed && shouldUseCloudMerge()
+            ? cloudMerger?.beginTranscription(audioURL: audioURL) : nil
+        defer { cloudTranscription?.cancel() }
         let result: STTResult
         do {
             result = try await sttTranscriber.transcribe(audioPath: audioURL.path, job: .dictation)
@@ -1902,7 +1914,17 @@ public actor DictationService: DictationServiceProtocol {
             throw DictationServiceError.emptyTranscript
         }
 
-        let refined = await refineDictationText(result.text)
+        var spokenText = result.text
+        if let cloudMerger, let cloudTranscription {
+            let outcome = await cloudMerger.resolve(local: result.text, cloud: cloudTranscription)
+            _ = try processingCompletionStatus(status)
+            spokenText = outcome.text
+            AudioCaptureDiagnostics.append(
+                "dictation_cloud_merge source=\(outcome.source.rawValue) waited_ms=\(outcome.waitedMs) fallback=\(outcome.fallbackReason ?? "none")"
+            )
+        }
+
+        let refined = await refineDictationText(spokenText)
         let mode = refined.mode
         let insertionStyle = refined.insertionStyle
         let words = refined.words
@@ -1915,7 +1937,9 @@ public actor DictationService: DictationServiceProtocol {
             textSnippets: snippets.filter { $0.action == nil },
             expandedSnippetIDs: expandedSnippetIDs
         )
-        let baseText = cleanTranscript ?? result.text
+        // Keep the on-device transcript as `rawTranscript` so History can show both.
+        let correctedText = cleanTranscript ?? (spokenText == result.text ? nil : spokenText)
+        let baseText = correctedText ?? result.text
         let saveHistory = shouldSaveDictationHistory?() ?? true
         let dictationID = UUID()
         var completionStatus = try processingCompletionStatus(status)
@@ -1967,7 +1991,7 @@ public actor DictationService: DictationServiceProtocol {
             id: dictationID,
             durationMs: Self.computeDurationMs(from: result, capturedDurationMs: capturedDurationMs),
             rawTranscript: result.text,
-            cleanTranscript: formattedTranscript ?? cleanTranscript,
+            cleanTranscript: formattedTranscript ?? correctedText,
             processingMode: mode,
             status: completionStatus,
             hidden: !saveHistory,

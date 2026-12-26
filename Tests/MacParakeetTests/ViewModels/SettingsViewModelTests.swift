@@ -557,6 +557,16 @@ final class SettingsViewModelTests: XCTestCase {
         XCTAssertEqual(settings, [.instantDictation])
     }
 
+    func testUseOpenAIForDictationIsOffUntilTurnedOnAndPersists() {
+        XCTAssertFalse(viewModel.useOpenAIForDictation)
+        XCTAssertFalse(UserDefaultsAppRuntimePreferences(defaults: testDefaults).useOpenAIForDictation)
+
+        viewModel.useOpenAIForDictation = true
+
+        XCTAssertTrue(UserDefaultsAppRuntimePreferences(defaults: testDefaults).useOpenAIForDictation)
+        XCTAssertTrue(SettingsViewModel(defaults: testDefaults).useOpenAIForDictation)
+    }
+
     func testLiveDictationPreviewPersistsAndEmitsTelemetry() {
         let telemetry = SettingsTelemetrySpy()
         Telemetry.configure(telemetry)

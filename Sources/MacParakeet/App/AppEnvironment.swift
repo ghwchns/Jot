@@ -421,6 +421,10 @@ final class AppEnvironment {
             shouldUseAIFormatter: dictationAIFormatterEnabledClosure,
             isAIFormatterEnabled: { [runtimePreferences] in runtimePreferences.aiFormatterEnabled },
             aiFormatterPromptResolver: aiFormatterPromptResolver,
+            cloudMerger: CloudDictationMerger.Configuration
+                .load(from: URL(fileURLWithPath: AppPaths.cloudMergeConfigurationPath))
+                .map { CloudDictationMerger(configuration: $0) },
+            shouldUseCloudMerge: { [runtimePreferences] in runtimePreferences.useOpenAIForDictation },
             shouldAttemptLiveDictationTranscription: {
                 Self.shouldAttemptLiveDictationTranscription()
             },

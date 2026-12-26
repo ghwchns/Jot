@@ -111,6 +111,16 @@ then invoke the opt-in AI formatter through `LLMService`. Don't
 conflate those two stages — the deterministic pipeline must remain
 LLM-free per ADR-004.
 
+**The cloud merge sits before this pipeline and is off by default.**
+`CloudDictationMerger` (in `Services/Dictation/`) runs only while Settings →
+Dictation → "Use OpenAI" is on. That toggle appears when `cloud-merge.json`
+(names, context, key location) is in the app state directory. It
+sends each finished dictation's audio to OpenAI, and both transcripts when they
+disagree. Discarded dictations, live preview, History retries, files and
+meetings are never sent. The merged text becomes this pipeline's input and is
+saved as `cleanTranscript`; the on-device text stays in `rawTranscript` and is
+pasted, with name fixes, whenever the cloud result is late or unusable.
+
 **Meetings reuse only the custom-word step, not the whole pipeline.**
 `MeetingTranscriptVocabularyApplier` (in `Services/MeetingRecording/`)
 applies `CustomWordReplacer` to a finalized meeting transcript's plain

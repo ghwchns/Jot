@@ -1163,6 +1163,17 @@ struct SettingsView: View {
 
                 Divider()
 
+                if Self.isOpenAIDictationSetUp {
+                    settingsToggleRow(
+                        title: "Use OpenAI",
+                        detail:
+                            "Sends each finished dictation to OpenAI to correct names and misheard words. Adds a few seconds and uses your OpenAI credit. When off, dictation stays on your Mac.",
+                        isOn: $viewModel.useOpenAIForDictation
+                    )
+
+                    Divider()
+                }
+
                 settingsToggleRow(
                     title: "Live transcript preview",
                     detail: liveDictationPreviewDetail,
@@ -3833,7 +3844,9 @@ struct SettingsView: View {
     private var privacyCard: some View {
         settingsCard(
             title: "Privacy",
-            subtitle: "Speech recognition stays on your Mac. Optional network features use only text you choose.",
+            subtitle: viewModel.useOpenAIForDictation
+                ? "Finished dictations are sent to OpenAI while \"Use OpenAI\" is on. Other speech recognition stays on your Mac."
+                : "Speech recognition stays on your Mac. Optional network features use only text you choose.",
             icon: "hand.raised"
         ) {
             VStack(alignment: .leading, spacing: DesignSystem.Spacing.sm) {
@@ -3964,6 +3977,11 @@ struct SettingsView: View {
     ) -> some View {
         SettingsCard(title: title, subtitle: subtitle, icon: icon, content: content)
     }
+
+    /// Read once, like the dictation service that uses the same file.
+    private static let isOpenAIDictationSetUp =
+        CloudDictationMerger.Configuration
+        .load(from: URL(fileURLWithPath: AppPaths.cloudMergeConfigurationPath)) != nil
 
     private func settingsToggleRow(
         title: String,

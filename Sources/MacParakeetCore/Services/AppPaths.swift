@@ -46,6 +46,12 @@ public enum AppPaths {
         "\(appSupportDir)/macparakeet.db"
     }
 
+    /// Names, context and key location for `CloudDictationMerger`. Absent on
+    /// installs that have not set it up.
+    public static var cloudMergeConfigurationPath: String {
+        "\(appSupportDir)/cloud-merge.json"
+    }
+
     /// Audio storage directory for dictations
     public static var dictationsDir: String {
         "\(appSupportDir)/dictations"
